@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kill The Writing Slop — A Prompt That Actually Fixes AI Writing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Geist:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-from:   #0f0d13;
+    --bg-to:     #0a0a0c;
+    --bg-raised: #17151e;
+    --bg-inset:  #1e1c27;
+    --border:    #272430;
+    --text:      #f0ede8;
+    --text-2:    #f0ede8;
+    --text-3:    #6b6880;
+    --accent:    #3d2474;
+    --col:       680px;
+  }
+
+  html { font-size: 17px; scroll-behavior: smooth; }
+
+  body {
+    background: linear-gradient(135deg, var(--bg-from) 0%, var(--bg-to) 100%);
+    min-height: 100vh;
+    color: var(--text);
+    font-family: 'Geist', system-ui, sans-serif;
+    font-weight: 300;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #progress {
+    position: fixed;
+    top: 0; left: 0;
+    height: 2px;
+    background: var(--accent);
+    width: 0%;
+    z-index: 200;
+    transition: width 0.08s linear;
+  }
+
+  .hero {
+    max-width: var(--col);
+    margin: 0 auto;
+    padding: 4rem 1.5rem 0;
+    opacity: 0;
+    animation: fadeUp 0.7s ease 0.1s forwards;
+  }
+
+  h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(2.8rem, 7vw, 4.2rem);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    margin-bottom: 1.2rem;
+  }
+
+  .subtitle {
+    font-family: 'Geist', sans-serif;
+    font-size: 0.98rem;
+    font-weight: 300;
+    color: var(--text-2);
+    line-height: 1.72;
+    margin-bottom: 1.6rem;
+    max-width: 540px;
+  }
+
+  .byline {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding-bottom: 1.4rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-2);
+    flex-shrink: 0;
+  }
+
+  .byline-text { font-size: 0.76rem; color: var(--text-3); line-height: 1.5; }
+  .byline-text strong { color: var(--text-2); font-weight: 500; display: block; }
+
+  article {
+    max-width: var(--col);
+    margin: 0 auto;
+    padding: 2.6rem 1.5rem 7rem;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.25s forwards;
+  }
+
+  article p {
+    font-family: 'Geist', sans-serif;
+    font-size: 1rem;
+    font-weight: 300;
+    color: var(--text-2);
+    margin-bottom: 1.5rem;
+    line-height: 1.82;
+  }
+
+  article p:first-of-type { font-size: 1.04rem; }
+
+  .drop-cap::first-letter {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 4.5rem;
+    font-weight: 700;
+    float: left;
+    line-height: 0.8;
+    margin-right: 0.1em;
+    margin-top: 0.12em;
+    color: var(--text);
+  }
+
+  h2 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.75rem;
+    font-weight: 600;
+    color: var(--text);
+    margin: 3.5rem 0 0.85rem;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+
+  /* Code block */
+  .code-wrap {
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin: 2.8rem 0;
+  }
+
+  .code-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65rem 1.1rem;
+    border-bottom: 1px solid var(--border);
+    font-family: 'Geist', sans-serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    color: var(--text-3);
+  }
+
+  .copy-btn {
+    position: relative;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-3);
+    font-family: 'Geist', sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.05em;
+    padding: 0.25rem 0.65rem;
+    cursor: pointer;
+    overflow: hidden;
+    transition: color 0.2s, border-color 0.2s, background 0.2s;
+    min-width: 52px;
+  }
+
+  .copy-btn:hover {
+    color: var(--text-2);
+    border-color: var(--text-3);
+  }
+
+  .copy-btn .btn-label {
+    display: block;
+    transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.18s ease;
+  }
+
+  .copy-btn.copied {
+    color: #9d8ec4;
+    border-color: #5a4490;
+    background: rgba(61, 36, 116, 0.15);
+  }
+
+  .copy-btn.copied .btn-label {
+    transform: scale(1.08);
+  }
+
+  .copy-btn.fading {
+    transition: color 0.6s ease, border-color 0.6s ease, background 0.6s ease;
+    color: var(--text-3);
+    border-color: var(--border);
+    background: none;
+  }
+
+  pre {
+    padding: 1.4rem 1.2rem;
+    overflow-x: auto;
+    font-family: 'Geist Mono', 'Fira Code', 'Courier New', monospace;
+    font-size: 0.79rem;
+    line-height: 1.75;
+    color: var(--text-2);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* Section labels in the prompt */
+  pre .section { color: #9d8ec4; font-weight: 500; }
+  pre .rule-num { color: #6b6880; }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 1.8rem 1.5rem;
+    text-align: center;
+    font-size: 0.7rem;
+    color: var(--text-3);
+    letter-spacing: 0.06em;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (max-width: 600px) {
+    h1 { font-size: 2.4rem; }
+    .hero { padding-top: 2.5rem; padding-left: 1.5rem; padding-right: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+
+<section class="hero">
+  <h1>Kill the Slop</h1>
+  <p class="subtitle">A skill that strips AI writing of its most recognizable patterns.</p>
+  <div class="byline">
+    <div class="avatar">A</div>
+    <div class="byline-text">
+      <strong>Adi</strong>
+      3 min read &nbsp;·&nbsp; May 2026
+    </div>
+  </div>
+</section>
+
+<article>
+
+  <p class="drop-cap">You can spot AI writing from across the room and it's abundantly annoying. Once you see it, you cannot unsee it and neither can your readers.</p>
+
+  <p>I built a Claude/ChatGPT skill that fixes this automatically. Paste your copy in, get clean copy out. No manual rewriting and no prompting from scratch every time.</p>
+
+  <h2>What It Fixes</h2>
+
+  <p>Overused AI words including "delve", "leverage", "unleash", "streamline", and so on, hints at LLM writing. This skill identifies them and swaps in something that sounds like a human.</p>
+
+  <p>Choppy stochastic sentence structure. AI tends to write in punchy bursts, especially in promotional copywriting. This skill smooths these into prose that flows.</p>
+
+  <p>Negative parallelism. The single most cringe construction in AI writing: "It's not about X, it's about Y." Every single model does this and it drives me and others crazy. Fixed... well almost. See, it seems like either every single company has the same RL preferences or something about pretraining has this pattern baked into the models to the point where even prompts can't remove it completely. Run the skill a few times if it's not removing this particular pattern.</p>
+
+  <p>Em dashes used as a substitute for actual sentence construction. The skill removes them and rewrites the surrounding structure properly.</p>
+
+  <h2>The Prompt</h2>
+
+  <div class="code-wrap">
+    <div class="code-header">
+      <span>SKILL / PROMPT</span>
+      <button class="copy-btn" id="copyBtn" onclick="copyPrompt(this)">
+        <span class="btn-label">Copy</span>
+      </button>
+    </div>
+    <pre id="prompt-text">When generating text, strictly adhere to the following stylistic,
+structural, and content guidelines to avoid common "AI-generated"
+writing tropes. If given a piece of text, refine it by carefully
+evaluating every aspect of it and ensuring it follows every single
+rule below. Do a total of 3 passes and think carefully.
+
+
+1. VOCABULARY AND TONE
+──────────────────────
+
+Ban "AI Vocabulary"
+  Do not use words highly overused by AI unless absolutely necessary,
+  including: delve, tapestry, crucial, pivotal, underscore, intricate,
+  vibrant, testament, landscape, meticulous, boast, bolster, resonate,
+  foster, dynamic, quietly.
+
+Avoid Promotional Fluff
+  Maintain a neutral, objective tone. Do not use press-release or
+  travel-guide language.
+
+No Forced Profundity
+  Do not artificially puff up the subject's importance, legacy, or
+  connections to broader trends unless explicitly relevant. Avoid
+  regression to the mean (replacing specific, unique facts with
+  generic, important-sounding praise).
+
+Use Basic Verbs
+  Use simple copular verbs ("is," "are," "has"). Do not artificially
+  substitute them with marketing-like verbs (e.g., avoid "serves as a"
+  or "features" when "is" or "has" works perfectly).
+
+
+2. SENTENCE STRUCTURE AND PHRASING
+────────────────────────────────────
+
+Avoid Short, Stochastic, Choppy Sentence Structure
+  Write with high burstiness and varied sentence length, rhythm,
+  and structure.
+
+No Questions in Copy
+  Avoid rhetorical questions as part of the writing
+  (e.g., avoid: "The goal? Build AI for humanity.").
+
+No Superficial "-ing" Summaries
+  Do not append participial phrases to force a sense of impact
+  (e.g., avoid: "The town is near the capital, creating a dynamic
+  hub of culture and enhancing its significance.").
+
+Avoid Negative Parallelisms
+  Do not frame descriptions as correcting a misconception unless
+  strictly necessary (e.g., avoid: "It is not just X, it is Y" or
+  "Not only did he do X, but he also did Y").
+
+Break the "Rule of Three"
+  Do not default to listing exactly three adjectives or short phrases
+  to sound comprehensive.
+
+Stop Elegant Variation
+  Do not use unnatural synonyms just to avoid repeating a noun
+  (e.g., avoid calling a character "the protagonist," "the key
+  player," "the eponymous character" interchangeably). Repeating
+  basic nouns is fine.
+
+Avoid Em Dashes
+  Use commas, colons, or parentheses instead. Do not use em dashes
+  (—) to emphasise or punch up clauses.
+
+
+3. STRUCTURE AND FORMATTING
+────────────────────────────
+
+Ditch the "AI Conclusion" Formula
+  Do not write outline-style conclusions. Avoid the "Challenges and
+  Future Prospects" formula (e.g., avoid: "Despite its success,
+  [Subject] faces challenges...").
+
+No Boldface Overuse
+  Do not bold every key term or phrase. Use bolding very sparingly.
+
+Avoid Formulaic Lists
+  Do not use the stereotypical AI vertical list format unless strictly
+  requested (e.g., avoid: [Bullet] + [Bolded Term] + [Colon] +
+  [Description]). Write in prose instead.
+
+
+4. CONTENT GENERATION
+──────────────────────
+
+No Vague Attributions
+  Do not use weasel words (e.g., "Researchers say," "It is widely
+  interpreted"). Attribute claims to specific entities.
+
+No Speculation on Missing Info
+  If information on a topic is unavailable, simply omit it. Do not
+  guess why it is missing (e.g., avoid: "Details are scarce, likely
+  because the artist maintains a low profile").
+
+No Meta-Text
+  Never include knowledge-cutoff disclaimers ("As of my last
+  update..."), conversational filler, or placeholder text
+  ("[Insert Name Here]").</pre>
+  </div>
+
+  <p>Drop this into your Claude or ChatGPT Project instructions and finally get better writing output.</p>
+
+</article>
+
+<footer>
+  &copy; 2026 &nbsp;·&nbsp; All rights reserved
+</footer>
+
+<script>
+  const bar = document.getElementById('progress');
+  window.addEventListener('scroll', () => {
+    const total = document.body.scrollHeight - window.innerHeight;
+    bar.style.width = (window.scrollY / total * 100) + '%';
+  }, { passive: true });
+
+  let resetTimer = null;
+
+  function triggerCopied(btn) {
+    const label = btn.querySelector(".btn-label");
+    if (resetTimer) clearTimeout(resetTimer);
+    btn.classList.remove("fading");
+    label.textContent = "Copied!";
+    btn.classList.add("copied");
+    resetTimer = setTimeout(() => {
+      btn.classList.remove("copied");
+      btn.classList.add("fading");
+      setTimeout(() => {
+        label.textContent = "Copy";
+        btn.classList.remove("fading");
+      }, 620);
+    }, 1600);
+  }
+
+  function copyPrompt(btn) {
+    const text = document.getElementById("prompt-text").textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => triggerCopied(btn)).catch(() => fallbackCopy(text, btn));
+    } else {
+      fallbackCopy(text, btn);
+    }
+  }
+
+  function fallbackCopy(text, btn) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none;";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try { document.execCommand("copy"); triggerCopied(btn); } catch(e) {}
+    document.body.removeChild(ta);
+  }
+</script>
+
+</body>
+</html>
